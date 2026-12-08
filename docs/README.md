@@ -22,14 +22,33 @@ Needs the `claude` CLI and `CLAUDE_KEY`, and standard-library Python only. By de
 
 ## How it works
 
-```
-CSV statement -> SQLite (one row per transaction, with a state)
-                     |
-        claude -p  <-- MCP tools -->  gate  -->  ledger (FakeLedger | Akaunting)
-                     |                  |
-                     |            unsure or large: wait for a human (review)
-                     v
-              chat: the same ledger, read-only tools
+```mermaid
+flowchart TB
+  csv["Bank CSV"]
+  db[("SQLite<br/>one row per transaction, with a state")]
+  agent(["Agent<br/>claude -p + MCP tools"])
+  gate(["Gate<br/>validates, then decides"])
+  review(["Review<br/>you decide"])
+  ledger[("Ledger<br/>FakeLedger or Akaunting")]
+  chat(["Chat<br/>read-only tools"])
+
+  csv -- "init" --> db
+  db -- "pending rows, past decisions" --> agent
+  agent -- "proposal" --> gate
+  gate -- "booked: confidence 0.85+ and under $500" --> ledger
+  gate -- "held, with a reason" --> db
+  db -- "held rows" --> review
+  review -- "your decision" --> ledger
+  ledger -- "entries, totals" --> chat
+
+  classDef ext fill:#ffffff,stroke:#1B2A2F,stroke-width:2px,color:#1B2A2F
+  classDef proc fill:#ffffff,stroke:#0F766E,stroke-width:3px,color:#1B2A2F
+  classDef hot fill:#0F766E,stroke:#0F766E,stroke-width:3px,color:#ffffff
+  classDef store fill:#E6F4F1,stroke:#0F766E,stroke-width:3px,color:#1B2A2F
+  class csv ext
+  class review,chat proc
+  class agent,gate hot
+  class db,ledger store
 ```
 
 **Sync.** The agent lists pending transactions and the valid categories, and checks past decisions when a merchant is unfamiliar. For each transaction it proposes income or expense, a category, and a confidence. It can also hand a transaction to a human with a question.
